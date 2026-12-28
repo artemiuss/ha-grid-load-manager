@@ -1,0 +1,22 @@
+type: entities
+title: Grid rules
+show_header_toggle: false
+entities:
+  - entity: binary_sensor.inverter_grid
+    name: Grid
+    icon: mdi:transmission-tower
+  - entity: sensor.inverter_grid_l1_voltage
+    name: Supply voltage
+  - type: section
+    label: Disconnect during outages
+  - entity: input_boolean.grid_rule_office
+    name: Office
+    icon: mdi:monitor
+  - entity: input_boolean.grid_rule_workshop
+    name: Workshop
+    icon: mdi:tools
+  - entity: input_boolean.grid_rule_laundry
+    name: Laundry
+    icon: mdi:washing-machine
+  - type: section
+    label: Turn a rule off to cancel automatic restoration

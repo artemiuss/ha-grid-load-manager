@@ -1,0 +1,126 @@
+blueprint:
+  name: Grid Load Manager
+  description: One controllable load per rule. Automatic restoration is opt-in.
+  domain: automation
+  input:
+    grid:
+      name: Grid available
+      selector:
+        entity: {domain: binary_sensor}
+    connection:
+      name: Inverter connected
+      selector:
+        entity: {domain: binary_sensor}
+    voltage:
+      name: Grid voltage in V
+      selector:
+        entity: {domain: sensor}
+    load:
+      name: Controlled load
+      selector:
+        entity: {domain: switch}
+    enabled:
+      name: Participate in grid rules
+      selector:
+        entity: {domain: input_boolean}
+    pending:
+      name: Restoration pending (unique helper for this load)
+      selector:
+        entity: {domain: input_boolean}
+    restore:
+      name: Allow restart of loads switched off by this rule
+      default: false
+      selector:
+        boolean:
+    minimum:
+      name: Minimum restoration voltage
+      default: 185
+      selector:
+        number: {min: 90, max: 250, unit_of_measurement: V}
+    maximum:
+      name: Maximum restoration voltage
+      default: 255
+      selector:
+        number: {min: 110, max: 280, unit_of_measurement: V}
+    settle:
+      name: Seconds of continuous grid presence before restoration
+      default: 60
+      selector:
+        number: {min: 10, max: 900, unit_of_measurement: s}
+mode: single
+max_exceeded: silent
+variables:
+  meter: !input voltage
+  allow_restart: !input restore
+  target_load: !input load
+triggers:
+  - trigger: state
+    entity_id: [!input grid, !input enabled, !input connection]
+  - trigger: time_pattern
+    seconds: "/30"
+actions:
+  - choose:
+      - conditions:
+          - condition: state
+            entity_id: !input enabled
+            state: "off"
+        sequence:
+          - action: input_boolean.turn_off
+            target: {entity_id: !input pending}
+      - conditions:
+          - condition: state
+            entity_id: !input enabled
+            state: "on"
+          - condition: state
+            entity_id: !input connection
+            state: "on"
+          - condition: state
+            entity_id: !input grid
+            state: "off"
+          - condition: state
+            entity_id: !input load
+            state: "on"
+        sequence:
+          - action: switch.turn_off
+            target: {entity_id: !input load}
+          - wait_template: "{{ is_state(target_load, 'off') }}"
+            timeout: "00:00:10"
+            continue_on_timeout: false
+          - condition: template
+            value_template: "{{ allow_restart }}"
+          - condition: state
+            entity_id: !input enabled
+            state: "on"
+          - action: input_boolean.turn_on
+            target: {entity_id: !input pending}
+      - conditions:
+          - condition: state
+            entity_id: !input pending
+            state: "on"
+          - condition: state
+            entity_id: !input enabled
+            state: "on"
+          - condition: state
+            entity_id: !input grid
+            state: "on"
+            for:
+              seconds: !input settle
+          - condition: state
+            entity_id: !input connection
+            state: "on"
+          - condition: numeric_state
+            entity_id: !input voltage
+            above: !input minimum
+            below: !input maximum
+          - condition: template
+            value_template: "{{ 0 <= as_timestamp(now()) - as_timestamp(states[meter].last_reported, 0) < 60 }}"
+          - condition: template
+            value_template: "{{ states(target_load) in ['on', 'off'] }}"
+        sequence:
+          # Clear first so a failed command cannot retry forever.
+          - action: input_boolean.turn_off
+            target: {entity_id: !input pending}
+          - condition: template
+            value_template: "{{ allow_restart and is_state(target_load, 'off') }}"
+          - action: switch.turn_on
+            target: {entity_id: !input load}

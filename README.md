@@ -1,0 +1,29 @@
+# Grid Load Manager
+
+Choose which outlets participate in an outage rule. If the grid drops, the rule disconnects a selected load. Restoration is disabled by default.
+
+[Download v0.1.0](https://github.com/artemiuss/ha-grid-load-manager/releases/tag/v0.1.0) · [MIT license](LICENSE)
+
+![Grid Load Manager with simulated readings](docs/preview.png)
+
+## Install
+
+1. Copy [grid_load.yaml](grid_load.yaml) into `config/blueprints/automation/artemiuss/` and reload automations. Alternatively import the raw file URL in Settings → Automations & scenes → Blueprints.
+2. Create two Toggle helpers per load. One enables the rule and one records a pending restoration. Start both **off**. Use a separate pending helper for every switch.
+3. Create one automation from the blueprint for each supported load. Select a grid binary sensor, inverter connection binary sensor, voltage sensor in volts, switch and both helpers. Both binary sensors must report on in normal operation.
+4. Set voltage limits to suit your equipment. The example values refer to a 230 V installation. Set different delays to stagger restarts. Use the [example card](card.yaml) with your enable helpers and remove unused rows.
+5. Test with a virtual switch before enabling a real load. Remove competing rules controlling the same outlet.
+
+## Behavior
+
+The rule checks grid and enable changes and reconciles every 30 seconds. It waits for a confirmed switch-off before marking a load for restoration. When restoration is enabled, the grid must stay on for the configured delay, the inverter must be connected and the voltage must be in range with a report less than 60 seconds old. Only grid presence is timed continuously.
+
+A manually disabled outlet stays off under normal grid conditions. During an outage, turn off the participation toggle to cancel pending restoration. A command to turn off an outlet that is already off cannot be distinguished from inactivity. A failed restoration needs manual review.
+
+Use automatic restoration only with equipment designed for unattended restart. This is a convenience automation, not electrical protection.
+
+## Home Assistant Power
+
+[Battery Tray](https://github.com/artemiuss/ha-battery-tray) · [Battery Forecast](https://github.com/artemiuss/ha-battery-forecast) · **Grid Load Manager** · [Power-Aware Updates](https://github.com/artemiuss/ha-power-aware-updates) · [Plug Monitoring](https://github.com/artemiuss/ha-plug-monitoring)
+
+[Browse the collection](https://github.com/artemiuss?tab=repositories&q=topic%3Aha-power-suite)
