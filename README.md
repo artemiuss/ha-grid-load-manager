@@ -2,7 +2,10 @@
 
 Choose which outlets participate in an outage rule. If the grid drops, the rule disconnects a selected load. Restoration is disabled by default.
 
-[Download v0.1.0](https://github.com/artemiuss/ha-grid-load-manager/releases/tag/v0.1.0) · [MIT license](LICENSE)
+[![CI](https://github.com/artemiuss/ha-grid-load-manager/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/artemiuss/ha-grid-load-manager/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/artemiuss/ha-grid-load-manager)](https://github.com/artemiuss/ha-grid-load-manager/releases/latest)
+
+[Download the latest release](https://github.com/artemiuss/ha-grid-load-manager/releases/latest) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Grid Load Manager with simulated readings](docs/preview.png)
 
@@ -22,8 +25,18 @@ A manually disabled outlet stays off under normal grid conditions. During an out
 
 Use automatic restoration only with equipment designed for unattended restart. This is a convenience automation, not electrical protection.
 
+## Upgrade and rollback
+
+The packaged files match v0.1.0 byte for byte. Existing installations can keep their current configuration.
+
+Save the blueprint and automation YAML. Record any pending restorations. Update outside an outage with the affected automations disabled. Replace the blueprint at the same path, reload automations and verify the helper assignments and restore setting. Test on a simulated load before re-enabling. To revert, restore the saved files, reload and review pending flags first.
+
+## Verification
+
+CI checks disconnection, opt-in restoration, stale readings, voltage boundaries and manual cancellation using a virtual switch. See [local test instructions](CONTRIBUTING.md) and [private security reporting](SECURITY.md).
+
 ## Home Assistant Power
 
 [Battery Tray](https://github.com/artemiuss/ha-battery-tray) · [Battery Forecast](https://github.com/artemiuss/ha-battery-forecast) · **Grid Load Manager** · [Power-Aware Updates](https://github.com/artemiuss/ha-power-aware-updates) · [Plug Monitoring](https://github.com/artemiuss/ha-plug-monitoring)
 
-[Browse the collection](https://github.com/artemiuss?tab=repositories&q=topic%3Aha-power-suite)
+[Browse the collection](https://github.com/search?q=user%3Aartemiuss+topic%3Aha-power-suite&type=repositories)

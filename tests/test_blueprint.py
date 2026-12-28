@@ -1,0 +1,123 @@
+"""Run the published blueprint through Home Assistant without physical devices."""
+
+import asyncio
+import tempfile
+import time
+from pathlib import Path
+
+from homeassistant import bootstrap, config_entries, loader
+from homeassistant.components.automation.config import (
+    AUTOMATION_BLUEPRINT_SCHEMA,
+    async_validate_config_item,
+)
+from homeassistant.components.blueprint.models import Blueprint, BlueprintInputs
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.helpers.script import Script
+from homeassistant.util.yaml import load_yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+FILENAME = "grid_load.yaml"
+INPUTS = {
+    "grid": "binary_sensor.grid",
+    "connection": "binary_sensor.connected",
+    "voltage": "sensor.voltage",
+    "load": "switch.load",
+    "pending": "input_boolean.pending",
+    "enabled": "input_boolean.enabled",
+}
+
+
+async def run(directory):
+    hass = HomeAssistant(directory)
+    loader.async_setup(hass)
+    hass.config.skip_pip = True
+    hass.config_entries = config_entries.ConfigEntries(hass, {})
+    await loader.async_get_custom_components(hass)
+    assert await bootstrap.async_load_base_functionality(hass)
+    source = load_yaml(str(ROOT / FILENAME))
+    blueprint = Blueprint(
+        source, expected_domain="automation", schema=AUTOMATION_BLUEPRINT_SCHEMA
+    )
+    assert not blueprint.validate()
+    assert load_yaml(str(ROOT / "card.yaml"))["show_header_toggle"] is False
+    calls = []
+
+    async def compile_rule(**options):
+        values = BlueprintInputs(
+            blueprint, {"use_blueprint": {"input": {**INPUTS, **options}}}
+        )
+        values.validate()
+        config = await async_validate_config_item(hass, "test", values.async_substitute())
+        assert config["triggers"]
+        return Script(
+            hass, config["actions"], "test", "automation", variables=config["variables"]
+        )
+
+    def set_state(key, value, age=0, attrs=None):
+        hass.states.async_set(
+            INPUTS.get(key, key), str(value), attrs, timestamp=time.time() - age
+        )
+
+    async def expect(rule, label, *expected):
+        calls.clear()
+        await asyncio.wait_for(rule.async_run({}, Context()), timeout=5)
+        assert calls == list(expected), (label, calls, expected)
+        print("PASS", label)
+
+    async def record(call):
+        target, = call.data["entity_id"]
+        calls.append((target, call.service))
+        hass.states.async_set(target, "on" if call.service == "turn_on" else "off")
+
+    for domain in ("switch", "input_boolean"):
+        for service in ("turn_on", "turn_off"):
+            hass.services.async_register(domain, service, record)
+
+    assert blueprint.inputs["restore"]["default"] is False
+    manual = await compile_rule()
+    restore = await compile_rule(restore=True)
+    off = ("switch.load", "turn_off")
+    on = ("switch.load", "turn_on")
+    mark = ("input_boolean.pending", "turn_on")
+    clear = ("input_boolean.pending", "turn_off")
+    set_state("grid", "off")
+    set_state("connection", "on")
+    set_state("enabled", "on")
+    set_state("pending", "off")
+    set_state("load", "on")
+    set_state("voltage", 230)
+    await expect(manual, "no automatic restoration by default", off)
+    await expect(restore, "already off before loss")
+    set_state("load", "on")
+    set_state("connection", "off")
+    await expect(restore, "disconnected inverter")
+    set_state("connection", "on")
+    await expect(restore, "confirmed switch-off", off, mark)
+    await expect(restore, "repeated outage reading")
+    set_state("grid", "on")
+    await expect(restore, "settling")
+    set_state("grid", "off")
+    set_state("grid", "on", age=65)
+    for voltage in ("unknown", 185, 255):
+        set_state("voltage", voltage)
+        await expect(restore, f"blocked at {voltage} V")
+    set_state("voltage", 230, age=65)
+    await expect(restore, "stale voltage")
+    set_state("voltage", 232)
+    await expect(restore, "normal restoration clears pending first", clear, on)
+    set_state("load", "off")
+    await expect(restore, "respect manual off")
+    set_state("pending", "on")
+    set_state("enabled", "off")
+    await expect(restore, "cancel restoration", clear)
+    set_state("enabled", "on")
+    await expect(restore, "cancelled load stays off")
+
+    await hass.async_stop(force=True)
+
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise RuntimeError("Run with assertions enabled")
+    with tempfile.TemporaryDirectory() as directory:
+        asyncio.run(run(directory))
