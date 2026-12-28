@@ -46,6 +46,33 @@ blueprint:
           name: Restoration pending (unique helper for this load)
           selector:
             entity: {domain: input_boolean}
+    shedding:
+      name: Outage priority
+      description: Low disconnects immediately. Normal and high wait for the battery thresholds. Use matching thresholds across your rules.
+      collapsed: true
+      input:
+        priority:
+          name: Load priority
+          default: low
+          selector:
+            select:
+              options: [low, normal, high]
+        battery:
+          name: Battery percentage for normal and high priority
+          description: Use a sensor reporting at least every five minutes. A missing or stale reading leaves deferred loads unchanged.
+          default: ""
+          selector:
+            entity: {domain: sensor}
+        normal_at:
+          name: Disconnect normal priority at or below
+          default: 70
+          selector:
+            number: {min: 1, max: 100, unit_of_measurement: "%"}
+        high_at:
+          name: Disconnect high priority at or below
+          default: 30
+          selector:
+            number: {min: 1, max: 99, unit_of_measurement: "%"}
     recovery:
       name: Automatic restoration
       description: Disabled by default. Only enable for equipment safe to restart unattended. Check voltage limits first.
@@ -74,6 +101,15 @@ blueprint:
 mode: single
 max_exceeded: silent
 variables:
+  priority_level: !input priority
+  charge_id: !input battery
+  normal_limit: !input normal_at
+  high_limit: !input high_at
+  charge_ready: >-
+    {{ charge_id != '' and has_value(charge_id)
+       and state_attr(charge_id, 'unit_of_measurement') == '%'
+       and 0 <= states(charge_id) | float(-1) <= 100
+       and 0 <= as_timestamp(now()) - as_timestamp(states[charge_id].last_reported, 0) < 300 }}
   checking: !input check_only
   grid_id: !input grid
   link_id: !input connection
@@ -106,6 +142,9 @@ actions:
               message: >-
                 {% if grid_id == link_id %}Select different grid and connection sensors.
                 {% elif enable_id == pending_id %}Use two separate toggle helpers.
+                {% elif priority_level not in ['low','normal','high'] %}Choose a supported load priority.
+                {% elif priority_level != 'low' and not (0 < high_limit < normal_limit <= 100) %}High priority needs a lower threshold than normal priority.
+                {% elif priority_level != 'low' and not charge_ready %}Select a battery sensor with a recent percentage reading.
                 {% elif low >= high %}Minimum voltage must be below maximum voltage.
                 {% elif state_attr(meter, 'unit_of_measurement') not in [none, 'V'] %}Use voltage in V.
                 {% elif not is_number(states(meter)) %}Check the voltage reading.
@@ -137,6 +176,13 @@ actions:
           - condition: state
             entity_id: !input load
             state: "on"
+          - condition: template
+            value_template: >-
+              {{ priority_level == 'low' or
+                 (priority_level in ['normal','high'] and charge_ready
+                  and 0 < high_limit < normal_limit <= 100
+                  and states(charge_id) | float(101) <=
+                      (normal_limit if priority_level == 'normal' else high_limit)) }}
         sequence:
           - action: switch.turn_off
             target: {entity_id: !input load}

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.5.0
+
+- Choose immediate or battery-dependent outage disconnection per load.
+- Check thresholds, percentage units and freshness in setup and normal operation.
+- Keep the original immediate behavior and opt-in restoration for existing rules.
+
+[Compare with v0.4.0](https://github.com/artemiuss/ha-grid-load-manager/compare/v0.4.0...v0.5.0)
+
 ## v0.4.0
 
 - Run a setup check from the automation editor without operating devices.

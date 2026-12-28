@@ -1,6 +1,6 @@
 # Grid Load Manager
 
-Choose which outlets participate in an outage rule. If the grid drops, the rule disconnects a selected load. Restoration is disabled by default.
+Choose which outlets participate in an outage rule. On grid loss, disconnect a selected load immediately or at a battery threshold. Restoration is disabled by default.
 
 [![CI](https://github.com/artemiuss/ha-grid-load-manager/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/artemiuss/ha-grid-load-manager/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/artemiuss/ha-grid-load-manager)](https://github.com/artemiuss/ha-grid-load-manager/releases/latest)
@@ -8,6 +8,20 @@ Choose which outlets participate in an outage rule. If the grid drops, the rule 
 [Download the latest release](https://github.com/artemiuss/ha-grid-load-manager/releases/latest) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 ![Grid Load Manager with simulated readings](docs/preview.png)
+
+## Outage priority
+
+Choose a priority per load. Keep the same battery sensor and thresholds on related rules. Existing rules default to **low**.
+
+| Priority | Disconnect during an outage |
+|---|---|
+| Low | Immediately, as in previous versions |
+| Normal | At or below the normal threshold (default 70%) |
+| High | At or below the high threshold (default 30%) |
+
+The high threshold must be lower than the normal one. Normal and high require a percentage sensor reporting at least every five minutes. If the reading is missing, stale or invalid the rule leaves the load unchanged. Check sensor reporting frequency before relying on staged disconnection. Use **Check only** to review the inputs.
+
+The rule evaluates on grid, enable and connection changes and every 30 seconds. Loads already below their thresholds can disconnect together. A rebound in charge never triggers restoration. The existing restoration controls apply after the grid returns. Keep essential equipment outside these rules.
 
 ## Check before enabling
 
@@ -19,7 +33,7 @@ While **Check only** is on, automatic triggers stay silent and device actions ar
 
 [![Import blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fartemiuss%2Fha-grid-load-manager%2Fblob%2Fmain%2Fgrid_load.yaml)
 
-Use the button to preview and import from the main branch. For a specific release use the YAML file from that release. The editor groups settings into **Check your setup**, **Power supply**, **Load and helpers**, **Automatic restoration**. Sections require Home Assistant 2024.10 or newer for this blueprint.
+Use the button to preview and import from the main branch. For a specific release use the YAML file from that release. The editor groups settings into **Check your setup**, **Power supply**, **Load and helpers**, **Outage priority**, **Automatic restoration**. Sections require Home Assistant 2024.10 or newer for this blueprint.
 
 1. Copy [grid_load.yaml](grid_load.yaml) into `config/blueprints/automation/artemiuss/` and reload automations. Alternatively import the raw file URL in Settings → Automations & scenes → Blueprints.
 2. Create two Toggle helpers per load. One enables the rule and one records a pending restoration. Start both **off**. Use a separate pending helper for every switch.
