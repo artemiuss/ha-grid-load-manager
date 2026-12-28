@@ -2,51 +2,66 @@ blueprint:
   name: Grid Load Manager
   description: One controllable load per rule. Automatic restoration is opt-in.
   domain: automation
+  homeassistant:
+    min_version: "2024.10.0"
   input:
-    grid:
-      name: Grid available
-      selector:
-        entity: {domain: binary_sensor}
-    connection:
-      name: Inverter connected
-      selector:
-        entity: {domain: binary_sensor}
-    voltage:
-      name: Grid voltage in V
-      selector:
-        entity: {domain: sensor}
-    load:
-      name: Controlled load
-      selector:
-        entity: {domain: switch}
-    enabled:
-      name: Participate in grid rules
-      selector:
-        entity: {domain: input_boolean}
-    pending:
-      name: Restoration pending (unique helper for this load)
-      selector:
-        entity: {domain: input_boolean}
-    restore:
-      name: Allow restart of loads switched off by this rule
-      default: false
-      selector:
-        boolean:
-    minimum:
-      name: Minimum restoration voltage
-      default: 185
-      selector:
-        number: {min: 90, max: 250, unit_of_measurement: V}
-    maximum:
-      name: Maximum restoration voltage
-      default: 255
-      selector:
-        number: {min: 110, max: 280, unit_of_measurement: V}
-    settle:
-      name: Seconds of continuous grid presence before restoration
-      default: 60
-      selector:
-        number: {min: 10, max: 900, unit_of_measurement: s}
+    power_supply:
+      name: Power supply
+      description: Select the grid, connection and voltage sensors for the same inverter.
+      input:
+        grid:
+          name: Grid available
+          selector:
+            entity: {domain: binary_sensor}
+        connection:
+          name: Inverter connected
+          selector:
+            entity: {domain: binary_sensor}
+        voltage:
+          name: Grid voltage in V
+          selector:
+            entity: {domain: sensor}
+    controlled_device:
+      name: Load and helpers
+      description: Use a dedicated pair of Toggle helpers for this load. Start with both off.
+      input:
+        load:
+          name: Controlled load
+          selector:
+            entity: {domain: switch}
+        enabled:
+          name: Participate in grid rules
+          selector:
+            entity: {domain: input_boolean}
+        pending:
+          name: Restoration pending (unique helper for this load)
+          selector:
+            entity: {domain: input_boolean}
+    recovery:
+      name: Automatic restoration
+      description: Disabled by default. Only enable for equipment safe to restart unattended. Check voltage limits first.
+      collapsed: true
+      input:
+        restore:
+          name: Allow restart of loads switched off by this rule
+          default: false
+          selector:
+            boolean:
+        minimum:
+          name: Minimum restoration voltage
+          default: 185
+          selector:
+            number: {min: 90, max: 250, unit_of_measurement: V}
+        maximum:
+          name: Maximum restoration voltage
+          default: 255
+          selector:
+            number: {min: 110, max: 280, unit_of_measurement: V}
+        settle:
+          name: Seconds of continuous grid presence before restoration
+          default: 60
+          selector:
+            number: {min: 10, max: 900, unit_of_measurement: s}
 mode: single
 max_exceeded: silent
 variables:

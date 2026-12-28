@@ -39,6 +39,14 @@ async def run(directory):
         source, expected_domain="automation", schema=AUTOMATION_BLUEPRINT_SCHEMA
     )
     assert not blueprint.validate()
+    sections = source["blueprint"]["input"]
+    assert set(sections) == {'power_supply', 'controlled_device', 'recovery'}
+    assert set(blueprint.inputs) == set('grid connection voltage load enabled pending restore minimum maximum settle'.split())
+    assert blueprint.inputs["restore"]["default"] is False
+    for section in sections.values():
+        if section.get("collapsed"):
+            assert all("default" in field for field in section["input"].values())
+    print("PASS editor sections, stable input IDs and opt-in defaults")
     assert load_yaml(str(ROOT / "card.yaml"))["show_header_toggle"] is False
     calls = []
 
