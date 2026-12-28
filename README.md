@@ -1,6 +1,6 @@
 # Grid Load Manager
 
-**English** · [Русский](README.ru.md) · [Project catalog](https://artemiuss.github.io/ha-power-suite/)
+[Project catalog](https://artemiuss.github.io/ha-power-suite/)
 
 Choose which outlets participate in an outage rule. On grid loss, disconnect a selected load immediately or at a battery threshold. Restoration is disabled by default.
 
