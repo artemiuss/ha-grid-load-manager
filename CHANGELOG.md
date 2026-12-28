@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.0
+
+- Run a setup check from the automation editor without operating devices.
+- Check for duplicate helpers, reversed voltage limits, wrong units and unavailable readings.
+- Exercise manual checks, silent scheduled triggers and invalid assignments in CI.
+
+[Compare with v0.3.0](https://github.com/artemiuss/ha-grid-load-manager/compare/v0.3.0...v0.4.0)
+
 ## v0.3.0
 
 - Import from the README and configure the automation in grouped Home Assistant editor sections.

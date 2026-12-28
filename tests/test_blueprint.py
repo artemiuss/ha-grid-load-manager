@@ -40,15 +40,23 @@ async def run(directory):
     )
     assert not blueprint.validate()
     sections = source["blueprint"]["input"]
-    assert set(sections) == {'power_supply', 'controlled_device', 'recovery'}
-    assert set(blueprint.inputs) == set('grid connection voltage load enabled pending restore minimum maximum settle'.split())
+    assert set(sections) == {'setup', 'power_supply', 'controlled_device', 'recovery'}
+    assert set(blueprint.inputs) == set('check_only grid connection voltage load enabled pending restore minimum maximum settle'.split())
     assert blueprint.inputs["restore"]["default"] is False
     for section in sections.values():
         if section.get("collapsed"):
             assert all("default" in field for field in section["input"].values())
     print("PASS editor sections, stable input IDs and opt-in defaults")
     assert load_yaml(str(ROOT / "card.yaml"))["show_header_toggle"] is False
+    assert blueprint.inputs["check_only"]["default"] is False
     calls = []
+    reports = []
+
+    async def report(call):
+        reports.append(call.data["message"])
+        calls.append("persistent_notification.create")
+
+    hass.services.async_register("persistent_notification", "create", report)
 
     async def compile_rule(**options):
         values = BlueprintInputs(
@@ -66,9 +74,9 @@ async def run(directory):
             INPUTS.get(key, key), str(value), attrs, timestamp=time.time() - age
         )
 
-    async def expect(rule, label, *expected):
+    async def expect(rule, label, *expected, variables=None):
         calls.clear()
-        await asyncio.wait_for(rule.async_run({}, Context()), timeout=5)
+        await asyncio.wait_for(rule.async_run(variables or {}, Context()), timeout=5)
         assert calls == list(expected), (label, calls, expected)
         print("PASS", label)
 
@@ -94,6 +102,16 @@ async def run(directory):
     set_state("pending", "off")
     set_state("load", "on")
     set_state("voltage", 230)
+    notification = "persistent_notification.create"
+    check = await compile_rule(check_only=True, restore=True)
+    await expect(check, "safe setup during outage", notification)
+    assert "Inputs look valid" in reports[-1]
+    await expect(check, "periodic check remains silent", variables={"trigger": {"platform": "time_pattern"}})
+    await expect(await compile_rule(check_only=True, pending=INPUTS["enabled"]), "duplicate helper report", notification)
+    assert "separate toggle" in reports[-1]
+    await expect(await compile_rule(pending=INPUTS["enabled"]), "duplicate helpers blocked")
+    await expect(await compile_rule(check_only=True, minimum=240, maximum=220), "inverted limits", notification)
+    assert "Minimum voltage" in reports[-1]
     await expect(manual, "no automatic restoration by default", off)
     await expect(restore, "already off before loss")
     set_state("load", "on")
@@ -112,6 +130,9 @@ async def run(directory):
     set_state("voltage", 230, age=65)
     await expect(restore, "stale voltage")
     set_state("voltage", 232)
+    set_state("voltage", 232, attrs={"unit_of_measurement": "mV"})
+    await expect(restore, "wrong voltage units")
+    set_state("voltage", 232, attrs={"unit_of_measurement": "V"})
     await expect(restore, "normal restoration clears pending first", clear, on)
     set_state("load", "off")
     await expect(restore, "respect manual off")

@@ -5,6 +5,15 @@ blueprint:
   homeassistant:
     min_version: "2024.10.0"
   input:
+    setup:
+      name: Check your setup
+      description: Enable this first, save and use Run actions to see a report in Notifications. Normal operation is paused until you turn it off.
+      input:
+        check_only:
+          name: Check only
+          default: false
+          selector:
+            boolean:
     power_supply:
       name: Power supply
       description: Select the grid, connection and voltage sensors for the same inverter.
@@ -65,6 +74,13 @@ blueprint:
 mode: single
 max_exceeded: silent
 variables:
+  checking: !input check_only
+  grid_id: !input grid
+  link_id: !input connection
+  enable_id: !input enabled
+  pending_id: !input pending
+  low: !input minimum
+  high: !input maximum
   meter: !input voltage
   allow_restart: !input restore
   target_load: !input load
@@ -74,6 +90,32 @@ triggers:
   - trigger: time_pattern
     seconds: "/30"
 actions:
+  - if:
+      - condition: template
+        value_template: "{{ checking }}"
+    then:
+      # Scheduled and periodic triggers remain silent during setup.
+      - if:
+          - condition: template
+            value_template: "{{ trigger is not defined or not trigger.platform | default(none) }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              title: Grid Load Manager setup
+              notification_id: "power_setup_{{ target_load }}"
+              message: >-
+                {% if grid_id == link_id %}Select different grid and connection sensors.
+                {% elif enable_id == pending_id %}Use two separate toggle helpers.
+                {% elif low >= high %}Minimum voltage must be below maximum voltage.
+                {% elif state_attr(meter, 'unit_of_measurement') not in [none, 'V'] %}Use voltage in V.
+                {% elif not is_number(states(meter)) %}Check the voltage reading.
+                {% elif states(grid_id) not in ['on','off'] or states(link_id) not in ['on','off'] %}Check the grid and connection states.
+                {% elif states(enable_id) not in ['on','off'] or states(pending_id) not in ['on','off'] or states(target_load) not in ['on','off'] %}Check the load and toggle helpers.
+                {% else %}Inputs look valid. Confirm the switch is safe to control and both helpers are dedicated to it.
+                {% endif %}
+      - stop: Setup check only
+  - condition: template
+    value_template: "{{ grid_id != link_id and enable_id != pending_id }}"
   - choose:
       - conditions:
           - condition: state
@@ -123,6 +165,8 @@ actions:
           - condition: state
             entity_id: !input connection
             state: "on"
+          - condition: template
+            value_template: "{{ low < high and state_attr(meter, 'unit_of_measurement') in [none, 'V'] }}"
           - condition: numeric_state
             entity_id: !input voltage
             above: !input minimum
