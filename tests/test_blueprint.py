@@ -80,10 +80,14 @@ async def run(directory):
         assert calls == list(expected), (label, calls, expected)
         print("PASS", label)
 
+    during_clear = None
+
     async def record(call):
         target, = call.data["entity_id"]
         calls.append((target, call.service))
         hass.states.async_set(target, "on" if call.service == "turn_on" else "off")
+        if target == INPUTS["pending"] and call.service == "turn_off" and during_clear:
+            during_clear()
 
     for domain in ("switch", "input_boolean"):
         for service in ("turn_on", "turn_off"):
@@ -170,6 +174,21 @@ async def run(directory):
     set_state("grid", "on", age=65)
     set_state("voltage", 230)
     await expect(high, "existing restoration checks still apply", clear, on)
+    for key, value in (("grid", "off"), ("connection", "off"), ("enabled", "off"),
+                       ("pending", "on"), ("load", "on"), ("voltage", 170)):
+        set_state("grid", "off")
+        set_state("grid", "on", age=65)
+        set_state("connection", "on")
+        set_state("enabled", "on")
+        set_state("pending", "on")
+        set_state("load", "off")
+        set_state("voltage", 231)
+        during_clear = lambda k=key, v=value: set_state(k, v)
+        await expect(restore, f"cancel restart if {key} changes while clearing pending", clear)
+    during_clear = None
+    set_state("voltage", 231)
+    set_state("pending", "on")
+    await expect(manual, "stale pending never overrides disabled restoration", clear)
     await hass.async_stop(force=True)
 
 

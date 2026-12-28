@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.0
+
+- Recheck grid, helper, inverter, voltage and switch states after clearing a pending restart. Test state changes during the service call.
+- Add Russian documentation and the [collection site](https://artemiuss.github.io/ha-power-suite/).
+- Configure weekly Dependabot checks for the repository workflows.
+
+[Compare with v0.5.0](https://github.com/artemiuss/ha-grid-load-manager/compare/v0.5.0...v0.6.0)
+
 ## v0.5.0
 
 - Choose immediate or battery-dependent outage disconnection per load.

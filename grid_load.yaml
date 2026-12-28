@@ -225,7 +225,26 @@ actions:
           # Clear first so a failed command cannot retry forever.
           - action: input_boolean.turn_off
             target: {entity_id: !input pending}
+          # The service call above yields control. Check the current states again.
           - condition: template
-            value_template: "{{ allow_restart and is_state(target_load, 'off') }}"
+            value_template: >-
+              {{ allow_restart and is_state(target_load, 'off')
+                 and is_state(enable_id, 'on') and is_state(pending_id, 'off') }}
+          - condition: state
+            entity_id: !input grid
+            state: "on"
+            for:
+              seconds: !input settle
+          - condition: state
+            entity_id: !input connection
+            state: "on"
+          - condition: template
+            value_template: "{{ low < high and state_attr(meter, 'unit_of_measurement') in [none, 'V'] }}"
+          - condition: numeric_state
+            entity_id: !input voltage
+            above: !input minimum
+            below: !input maximum
+          - condition: template
+            value_template: "{{ 0 <= as_timestamp(now()) - as_timestamp(states[meter].last_reported, 0) < 60 }}"
           - action: switch.turn_on
             target: {entity_id: !input load}
