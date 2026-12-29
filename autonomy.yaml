@@ -1,0 +1,156 @@
+blueprint:
+  name: Grid Load Manager · One-shot autonomy check
+  description: >-
+    Test with a virtual switch first. Use one instance and a dedicated Toggle.
+    Turn the Toggle on during an outage to request a check. Switch it off to cancel.
+    Live control needs separate permission and a fresh request for every attempt.
+  domain: automation
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    plan:
+      name: Match the autonomy card
+      input:
+        target:
+          name: Run until (time-only helper)
+          selector:
+            entity: {domain: input_datetime}
+        battery:
+          name: Battery charge in percent
+          selector:
+            entity: {domain: sensor}
+        reserve:
+          name: Reserve setting in percent
+          selector:
+            entity: {domain: [number, input_number]}
+        house:
+          name: House load in watts
+          selector:
+            entity: {domain: sensor}
+        capacity:
+          name: Full capacity
+          selector:
+            number: {min: 100, max: 1000000, mode: box, unit_of_measurement: Wh}
+        losses:
+          name: Loss multiplier
+          default: 1.07
+          selector:
+            number: {min: 1, max: 2, step: 0.01, mode: box}
+    control:
+      name: One nonessential outlet
+      input:
+        grid:
+          name: Grid available
+          selector:
+            entity: {domain: binary_sensor}
+        connection:
+          name: Inverter connected
+          selector:
+            entity: {domain: binary_sensor}
+        load:
+          name: Only switch allowed to turn off
+          selector:
+            entity: {domain: switch}
+        meter:
+          name: This outlet's power in watts
+          selector:
+            entity: {domain: sensor}
+        request:
+          name: Dedicated request toggle (start off)
+          selector:
+            entity: {domain: input_boolean}
+        live:
+          name: Permit one automatic switch-off per request
+          description: Leave off for notifications only. Run actions always previews.
+          default: false
+          selector:
+            boolean:
+mode: single
+max_exceeded: silent
+triggers:
+  - trigger: state
+    entity_id: !input request
+    from: "off"
+    to: "on"
+variables:
+  target_id: !input target
+  battery_id: !input battery
+  reserve_id: !input reserve
+  house_id: !input house
+  capacity_wh: !input capacity
+  losses: !input losses
+  grid_id: !input grid
+  connection_id: !input connection
+  load_id: !input load
+  meter_id: !input meter
+  request_id: !input request
+  live: !input live
+actions:
+  - variables:
+      started: "{{ as_timestamp(now()) }}"
+      requested: >-
+        {{ trigger is defined and trigger.platform | default('') == 'state'
+           and trigger.entity_id == request_id and trigger.from_state.state == 'off'
+           and trigger.to_state.state == 'on' and trigger.to_state.context.user_id is not none
+           and 0 <= started - as_timestamp(trigger.to_state.last_changed) < 10 }}
+  - variables: &assessment
+      eligible: >-
+        {% set stamp = as_timestamp(now()) %}
+        {% set clock = states(target_id) %}
+        {% set soc = states(battery_id) | float(-1) %}
+        {% set cutoff = states(reserve_id) | float(-1) %}
+        {% set watts = states(house_id) | float(-1) %}
+        {% set outlet = states(meter_id) | float(-1) %}
+        {% set checks = namespace(ok=true) %}
+        {% for key in [grid_id, connection_id, load_id, battery_id, meter_id, house_id] %}
+          {% if not has_value(key) or not 0 <= stamp - as_timestamp(states[key].last_reported, 0) < 120 %}
+            {% set checks.ok = false %}
+          {% endif %}
+        {% endfor %}
+        {% if checks.ok and grid_id != connection_id and meter_id != house_id
+              and load_id | regex_match('^switch[.][a-z0-9_]+$')
+              and is_state(grid_id, 'off') and is_state(connection_id, 'on') and is_state(load_id, 'on')
+              and as_timestamp(states[grid_id].last_changed) <= started - 60
+              and as_timestamp(states[connection_id].last_changed) <= started - 60
+              and as_timestamp(states[load_id].last_changed) <= started
+              and 100 <= capacity_wh <= 1000000 and 1 <= losses <= 2
+              and 0 <= cutoff < soc <= 100 and 50 <= outlet < watts <= 1000000
+              and state_attr(battery_id, 'unit_of_measurement') == '%'
+              and state_attr(reserve_id, 'unit_of_measurement') == '%'
+              and as_timestamp(states[reserve_id].last_changed) <= started
+              and state_attr(house_id, 'unit_of_measurement') == 'W'
+              and state_attr(meter_id, 'unit_of_measurement') == 'W'
+              and clock | regex_match('^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$')
+              and as_timestamp(states[target_id].last_changed) <= started %}
+          {% set today = today_at(clock) %}
+          {% set end = today + timedelta(days=1 if as_timestamp(today) <= started else 0) %}
+          {% set seconds = as_timestamp(end) - stamp %}
+          {{ as_timestamp(end.replace(fold=0)) == as_timestamp(end.replace(fold=1))
+             and seconds >= 300
+             and 50 <= capacity_wh * (soc - cutoff) / 100 / losses * 3600 / seconds <= watts - 100 }}
+        {% else %}
+          {{ false }}
+        {% endif %}
+  - if:
+      - condition: template
+        value_template: "{{ live is not sameas true or not requested or not eligible }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          title: Battery autonomy check
+          notification_id: "autonomy_{{ load_id }}"
+          message: >-
+            {{ 'Eligible for a second check' if eligible else 'No action. Check outage, readings and deficit' }}
+            · {{ load_id }}. No switch command sent.
+      - stop: Preview or ineligible request
+  - delay: "00:01:00"
+  - variables: *assessment
+  - condition: template
+    value_template: >-
+      {{ live is sameas true and eligible and is_state(request_id, 'on')
+         and states[request_id].last_changed == trigger.to_state.last_changed
+         and 60 <= as_timestamp(now()) - started < 90
+         and as_timestamp(states[house_id].last_reported) > started
+         and as_timestamp(states[meter_id].last_reported) > started }}
+  - action: switch.turn_off
+    target: {entity_id: !input load}

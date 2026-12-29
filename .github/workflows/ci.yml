@@ -30,19 +30,21 @@ jobs:
       - name: Install Home Assistant Core
         run: python -m pip install --disable-pip-version-check "homeassistant==${{ matrix.ha }}"
       - name: Run regression tests
-        run: python -B tests/test_blueprint.py
+        run: |
+          python -B tests/test_blueprint.py
+          python -B tests/test_autonomy.py
       - name: Stage release files
         shell: bash
         run: |
           set -euo pipefail
           mkdir dist
-          cp grid_load.yaml card.yaml dist/
+          cp grid_load.yaml card.yaml autonomy-card.yaml autonomy.yaml dist/
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
             grep -Fqx "## $GITHUB_REF_NAME" CHANGELOG.md
           fi
           cd dist
-          sha256sum grid_load.yaml card.yaml > SHA256SUMS.txt
+          sha256sum grid_load.yaml card.yaml autonomy-card.yaml autonomy.yaml > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: startsWith(github.ref, 'refs/tags/') && matrix.ha == '2026.12.3'
@@ -71,9 +73,9 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          sha256sum grid_load.yaml card.yaml | diff - SHA256SUMS.txt
+          sha256sum grid_load.yaml card.yaml autonomy-card.yaml autonomy.yaml | diff - SHA256SUMS.txt
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME"
           notes="[Changes]($url/CHANGELOG.md) · [Installation and rollback]($url/README.md)"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "$GITHUB_REF_NAME" --notes "$notes" \
-            grid_load.yaml card.yaml SHA256SUMS.txt
+            grid_load.yaml card.yaml autonomy-card.yaml autonomy.yaml SHA256SUMS.txt

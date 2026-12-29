@@ -10,6 +10,7 @@ Use the latest patch of Python 3.14. CI runs the following commands in separate 
 python3.14 -m venv /tmp/ha-grid-load-manager-tests
 /tmp/ha-grid-load-manager-tests/bin/python -m pip install homeassistant==2026.12.3
 TZ=UTC /tmp/ha-grid-load-manager-tests/bin/python -B tests/test_blueprint.py
+TZ=UTC /tmp/ha-grid-load-manager-tests/bin/python -B tests/test_autonomy.py
 ```
 
 For the other version, use a fresh environment with `homeassistant==2026.11.3`. Tests run on synthetic inputs and do not connect to a household instance.

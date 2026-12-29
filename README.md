@@ -2,12 +2,42 @@
 
 [Project catalog](https://artemiuss.github.io/ha-power-suite/) · [Installation diagnostics](https://github.com/artemiuss/ha-power-suite/blob/main/docs/diagnostics.md)
 
-Choose which outlets participate in an outage rule. On grid loss, disconnect a selected load immediately or at a battery threshold. Restoration is disabled by default.
+Set a backup deadline, see the average power you can afford and decide which loads to turn off. Use the dashboard on its own or add an optional outage rule. Automatic restoration is disabled by default.
 
 [![CI](https://github.com/artemiuss/ha-grid-load-manager/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/artemiuss/ha-grid-load-manager/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/artemiuss/ha-grid-load-manager)](https://github.com/artemiuss/ha-grid-load-manager/releases/latest)
 
 [Download the latest release](https://github.com/artemiuss/ha-grid-load-manager/releases/latest) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+
+## Plan for a backup deadline
+
+<img src="docs/autonomy.png" alt="Battery autonomy card showing two suggested changes and the combined gain with simulated readings" width="444">
+
+1. In **Settings → Devices & services → Helpers**, create a **Date and/or time** helper with **Time** only. Set its entity ID to `input_datetime.grid_autonomy_target` or change both occurrences in [autonomy-card.yaml](autonomy-card.yaml).
+2. Add a **Manual** dashboard card and paste the whole file. Replace the battery percentage, reserve percentage and house consumption (W) entity IDs at the top of the Markdown template. Set full battery capacity in Wh and the loss multiplier. The example uses 14,400 Wh and 1.07. Check both against your system.
+3. Edit `loads` in the order you would turn them off. Give each a short name and its own watt sensor. Include the corresponding switch if it reports regularly. Omit the `switch` field for a meter-only suggestion. Use `[]` for budget only. Include only nonessential loads measured within the house total, with no overlapping meters.
+4. Save and set **Run until**, for example **08:00**. The shared helper is the only value edited by the card. The card never switches equipment. It requires no package, custom resource or restart.
+
+The deadline is the next occurrence in Home Assistant's time zone. At the deadline the plan rolls forward to tomorrow. The calculation accounts for clock changes and asks for a different target if the chosen local time is ambiguous or skipped. The card updates with entity changes and the minute clock.
+
+**Budget** is the average house load the battery could sustain until the deadline. Usable energy in Wh equals capacity × (charge − reserve) / 100 / loss multiplier. Divide by hours remaining and round down to whole watts. **Backup** assumes the current load stays constant, with a 50 W minimum and no incoming energy. These estimates can change as appliances cycle. A budget under 50 W is outside the estimate range.
+
+When over budget, read the list from the top. **Total gain** includes every preceding row. For example, 4 kWh over eight hours allows 500 W. At 1,000 W the estimated backup is four hours. Removing 300 W adds about 1 h 42 min. Removing another 200 W brings the **combined** gain to four hours. If the listed changes fall short, the card reports the remaining watts to save.
+
+Battery, house and device sensors must report in the expected units at least once every five minutes. The same applies to a reserve sensor and any switch you include. A `number` or `input_number` reserve is treated as a setting. Unchanged values count when Home Assistant receives a new report. Missing or invalid main readings suppress the estimate. An off switch is ignored and unverified loads are skipped. Duplicate IDs and a combined draw above the house total block suggestions. Treat grid-connected readings as a simulation of losing the grid now.
+
+### Optional one-shot control
+
+Install [autonomy.yaml](autonomy.yaml) separately as an automation blueprint. The dashboard needs no automation. This blueprint is independent of the priority rules below and has no restart action.
+
+1. Create **one** automation and a dedicated Toggle helper, initially off. Select one nonessential switch safe to interrupt and its own power meter. Use a virtual switch for testing. Keep essential equipment and devices managed by other rules out of this automation.
+2. Select the same time helper, house meter, charge, reserve setting (`number` or `input_number`), capacity and losses as the card. Select separate grid and inverter connection binary sensors. Both should be on under normal conditions.
+3. Leave **Permit one automatic switch-off per request** disabled. Choose **Run actions** to see an eligibility report in Notifications. A manual run always previews, including after you enable live control.
+4. After checking the results, enable permission only if appropriate. During an outage, manually turn the request Toggle from off to on. Turn it off to cancel during the one-minute wait. Reset it to off after the check. Leaving it on cannot initiate another attempt.
+
+A user request starts two checks a minute apart. Both require a connected inverter and a grid outage already stable for a minute at the first check. The outlet must draw at least 50 W and less than the house total. The budget must be at least 50 W, the deficit at least 100 W and the deadline at least five minutes away. Grid, inverter, charge, switch and both watt readings must be under two minutes old. Both watt meters must report again during the wait. The rule checks for changes to the request, grid, connection, outlet, deadline and reserve. A failed recheck ends the attempt. Inspect the automation trace if needed. There are no retries or automatic restarts.
+
+To roll back, disable the one-shot automation, remove it and its blueprint, then remove the dashboard card and any dedicated helpers you no longer use. Existing outage rules can stay in place.
 
 ![Grid Load Manager with simulated readings](docs/preview.png)
 
@@ -31,7 +61,7 @@ When creating a rule, turn on **Check only** before the first save. Select your 
 
 While **Check only** is on, automatic triggers stay silent and device actions are skipped. Turn it off after review. Older rules keep their previous behavior by default. Explicitly incompatible units and conflicting selections block the affected actions. Missing unit metadata still requires manual verification.
 
-## Install
+## Install the per-load priority rule
 
 [![Import blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fartemiuss%2Fha-grid-load-manager%2Fblob%2Fmain%2Fgrid_load.yaml)
 
