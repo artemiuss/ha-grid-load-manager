@@ -150,6 +150,9 @@ actions:
       {{ live is sameas true and eligible and is_state(request_id, 'on')
          and states[request_id].last_changed == trigger.to_state.last_changed
          and 60 <= as_timestamp(now()) - started < 90
+         and as_timestamp(states[grid_id].last_reported) > started
+         and as_timestamp(states[connection_id].last_reported) > started
+         and as_timestamp(states[battery_id].last_reported) > started
          and as_timestamp(states[house_id].last_reported) > started
          and as_timestamp(states[meter_id].last_reported) > started }}
   - action: switch.turn_off

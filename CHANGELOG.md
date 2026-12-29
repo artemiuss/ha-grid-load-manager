@@ -4,6 +4,7 @@
 
 - Choose a local deadline on the dashboard. See the power budget, current backup, ordered load suggestions and cumulative extra runtime.
 - Test a separate one-shot automation in preview mode. Live control requires explicit permission and a fresh request for one designated switch.
+- Require new grid, connection, charge and watt readings before the second check, so a delayed grid update cannot lead to a switch-off after power returns.
 - Check clock changes, stale data, cancellation and revalidation in isolated Home Assistant tests. Existing priority rules and their card are unchanged.
 
 [Compare with v0.6.0](https://github.com/artemiuss/ha-grid-load-manager/compare/v0.6.0...v0.7.0)

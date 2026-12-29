@@ -151,7 +151,8 @@ async def exercise_rule(hass):
     async def advance(call):
         nonlocal now
         now += timedelta(seconds=60)
-        refresh = {HOUSE: initial[HOUSE], WORKSHOP: initial[WORKSHOP], grid: ("off",), connection: ("on",)}
+        refresh = {HOUSE: initial[HOUSE], WORKSHOP: initial[WORKSHOP], BATTERY: initial[BATTERY],
+                   grid: ("off",), connection: ("on",)}
         for key, reading in (refresh | changes).items():
             if reading is not None:
                 state(key, *reading)
@@ -163,7 +164,7 @@ async def exercise_rule(hass):
     hass.services.async_register("persistent_notification", "create", record)
     hass.services.async_register("switch", "turn_off", record)
 
-    async def expect(rule, expected, *, manual=False, before=None, during=None):
+    async def expect(rule, expected, *, manual=False, before=None, during=None, touch=()):
         nonlocal now, changes
         now = baseline
         changes = during or {}
@@ -175,6 +176,11 @@ async def exercise_rule(hass):
         for key, reading in (initial | (before or {})).items():
             if reading is not None:
                 state(key, *reading)
+        # Repeat an unchanged value just before the request: it stays fresh for
+        # the first check but is not a new report after the one-minute wait.
+        for key in touch:
+            state(key, *initial[key][:2], 1)
+            assert hass.states.get(key).last_changed.timestamp() == now.timestamp() - initial[key][2]
         event = dict(platform="state", from_state=old, to_state=hass.states.get(request), entity_id=request)
         with (
             patch.object(dt_util, "now", side_effect=lambda: now),
@@ -199,7 +205,11 @@ async def exercise_rule(hass):
         (BATTERY, ("unavailable", "%")), (RESERVE, (5, "%")),
     ]:
         await expect(live, [], during={key: bad})
+    await expect(live, [load], touch=[grid, connection, BATTERY, HOUSE, WORKSHOP])
+    for key in (grid, connection, BATTERY, HOUSE, WORKSHOP):
+        await expect(live, [], touch=[key], during={key: None})
     print("PASS default preview, manual run, one target, outage, freshness, cancellation and rechecks")
+    print("PASS no switch-off unless grid, connection, charge and both meters report during the wait")
 
 
 async def run(directory):
