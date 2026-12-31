@@ -49,7 +49,7 @@ cards:
                 and 0 <= stamp - as_timestamp(states[house].last_reported, 0) < 300
                 and 0 <= watts <= 1000000 and state_attr(usual, 'unit_of_measurement') == 'W'
                 and 0 <= stamp - as_timestamp(states[usual].last_reported, 0) < 300) -%}
-            Check house load in watts. Reports must be under 5 minutes old.
+            Check house load{{ ' and its average' if average else '' }} in watts. Reports must be under 5 minutes old.
           {%- else -%}
             {%- set today = today_at(clock) -%}
             {%- set tomorrow = as_timestamp(today) <= stamp -%}
