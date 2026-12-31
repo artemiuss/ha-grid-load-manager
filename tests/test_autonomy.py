@@ -76,6 +76,18 @@ def render_card(hass):
     assert "at least 1 W" in preview(overrides={HOUSE: (500.1, "W")})
     assert "On track" in preview(overrides={HOUSE: (0, "W")})
     assert "0 W available" in preview(overrides={BATTERY: (10, "%")})
+    # The average decides, the live reading only checks the suggested loads.
+    averaged = source.replace("average = ''", "average = 'sensor.house_average'")
+    usual = {"sensor.house_average": (500, "W")}
+    assert "Now 1000 W" in card and "Stay under **500 W**" in card
+    assert "Average now 500 W" in preview(overrides=usual, text=averaged)
+    assert "On track" in preview(overrides=usual, text=averaged)
+    busy = preview(overrides={"sensor.house_average": (750, "W"), HOUSE: (900, "W"), WORKSHOP: (800, "W"),
+                              OFFICE: (50, "W")}, text=averaged)
+    assert "at least 250 W" in busy and "Workshop | 800 W" in busy and "duplicate" not in busy
+    assert "duplicate" in preview(overrides={"sensor.house_average": (900, "W"), HOUSE: (400, "W")}, text=averaged)
+    for bad in (None, ("unknown", "W"), (500, "kW"), (500, "W", 300)):
+        assert "Check house load" in preview(overrides={"sensor.house_average": bad}, text=averaged)
     assert "estimate floor" in preview(overrides={BATTERY: (11, "%")})
     assert "250 W" in preview(text=source.replace("losses = 1", "losses = 2"))
     print("PASS energy, loss factor, reserve, exact budget, ordered cumulative gains and shortfall")
@@ -87,8 +99,8 @@ def render_card(hass):
         (HOUSE, (1000, "W", 300)), (HOUSE, (1000, "W", -1)),
     ]:
         for value in (None, bad):
-            assert "Budget" not in preview(overrides={key: value}), (key, value)
-    assert "Budget" in preview(overrides={RESERVE: (10, "%", 3600)})
+            assert "Stay under" not in preview(overrides={key: value}), (key, value)
+    assert "Stay under" in preview(overrides={RESERVE: (10, "%", 3600)})
     for key, bad in [
         (WORKSHOP, (300, "W", 300)), (WORKSHOP, (1, "kW")), (WORKSHOP, None),
         ("switch.workshop", ("off", None)), ("switch.workshop", ("unavailable", None)),

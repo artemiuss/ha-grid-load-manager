@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.0
+
+- Replace the table on the battery autonomy card with one sentence: the load to stay under and the load now. Leave out the backup time at the current load and the general note.
+- Add an optional average load sensor, so a brief peak does not change the plan. Without it the card uses the current reading as before.
+- Both blueprints are unchanged. Paste the new [autonomy-card.yaml](autonomy-card.yaml) and keep your entity IDs, capacity, losses and loads.
+
+[Compare with v0.8.0](https://github.com/artemiuss/ha-grid-load-manager/compare/v0.8.0...v0.9.0)
+
 ## v0.8.0
 
 - Show the battery autonomy deadline and plan in a single card. The calculation and both blueprints are unchanged. Paste the new [autonomy-card.yaml](autonomy-card.yaml) and keep your entity IDs, capacity, losses and loads.

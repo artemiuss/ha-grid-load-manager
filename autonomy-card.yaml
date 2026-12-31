@@ -16,6 +16,7 @@ cards:
           {%- set battery = 'sensor.inverter_battery' -%}
           {%- set reserve = 'number.inverter_battery_shutdown_soc' -%}
           {%- set house = 'sensor.inverter_load_power' -%}
+          {%- set average = '' -%}
           {%- set capacity_wh = 14400 -%}
           {%- set losses = 1.07 -%}
           {%- set loads = [
@@ -29,7 +30,9 @@ cards:
           {%- set stamp = as_timestamp(now()) -%}
           {%- set soc = states(battery) | float(-1) -%}
           {%- set cutoff = states(reserve) | float(-1) -%}
-          {%- set watts = states(house) | float(-1) -%}
+          {%- set live = states(house) | float(-1) -%}
+          {%- set usual = average or house -%}
+          {%- set watts = states(usual) | float(-1) -%}
           {%- if not clock | regex_match('^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$') -%}
             Choose a time using a time-only helper.
           {%- elif not (is_number(capacity_wh) and 0 < capacity_wh <= 1000000
@@ -42,8 +45,10 @@ cards:
                 and (not reserve.startswith('sensor.')
                      or 0 <= stamp - as_timestamp(states[reserve].last_reported, 0) < 300)) -%}
             Check battery and reserve percentages. Sensor reports must be under 5 minutes old.
-          {%- elif not (0 <= watts <= 1000000 and state_attr(house, 'unit_of_measurement') == 'W'
-                and 0 <= stamp - as_timestamp(states[house].last_reported, 0) < 300) -%}
+          {%- elif not (0 <= live <= 1000000 and state_attr(house, 'unit_of_measurement') == 'W'
+                and 0 <= stamp - as_timestamp(states[house].last_reported, 0) < 300
+                and 0 <= watts <= 1000000 and state_attr(usual, 'unit_of_measurement') == 'W'
+                and 0 <= stamp - as_timestamp(states[usual].last_reported, 0) < 300) -%}
             Check house load in watts. Reports must be under 5 minutes old.
           {%- else -%}
             {%- set today = today_at(clock) -%}
@@ -61,21 +66,19 @@ cards:
               {%- set baseline = (60 * energy / [watts, 50] | max) | int -%}
               **{{ clock[:5] }} {{ 'tomorrow' if tomorrow else 'today' }}** · {{ duration((seconds / 60) | int) }} to go
 
-          | Budget | House | Backup |
-          | ---: | ---: | ---: |
-          | **{{ budget }} W** | {{ '%g' | format(watts | round(1)) }} W | {{ duration(baseline) }} |
+          Stay under **{{ budget }} W** on average. {{ 'Average now' if average else 'Now' }} {{ '%g' | format(watts | round(1)) }} W.
 
           {% if budget < 50 -%}
                 **Below the 50 W estimate floor.** This target cannot be verified.
               {%- elif gap <= 0 -%}
-                **On track** · No changes suggested.
+                **On track**
               {%- else -%}
                 {%- set plan = namespace(total=0, active=[], rows=[], skipped=0) -%}
                 {%- set meters = loads | map(attribute='power') | list -%}
                 {%- set switches = loads | selectattr('switch', 'defined') | map(attribute='switch') | list -%}
                 {%- for item in loads -%}
                   {%- set reading = states(item.power) | float(-1) -%}
-                  {%- if (item.switch is not defined or is_state(item.switch, 'on')) and 0 < reading <= watts
+                  {%- if (item.switch is not defined or is_state(item.switch, 'on')) and 0 < reading <= live
                         and state_attr(item.power, 'unit_of_measurement') == 'W'
                         and 0 <= stamp - as_timestamp(states[item.power].last_reported, 0) < 300
                         and (item.switch is not defined or 0 <= stamp - as_timestamp(states[item.switch].last_reported, 0) < 300) -%}
@@ -87,7 +90,7 @@ cards:
                 {%- endfor -%}
                 **Reduce by at least {{ gap }} W**
 
-          {% if plan.total > watts or house in meters or meters | unique | list | count != meters | count
+          {% if plan.total > live or house in meters or meters | unique | list | count != meters | count
                       or switches | unique | list | count != switches | count -%}
                   Check for duplicate meters, overlapping loads or inconsistent readings.
                 {%- else -%}
@@ -111,8 +114,6 @@ cards:
           {%- if plan.skipped %} Skipped {{ plan.skipped }} unverified load(s).{% endif -%}
                 {%- endif -%}
               {%- endif %}
-
-          Estimates only · No charging · 50 W minimum
             {%- endif -%}
           {%- endif -%}
   - type: markdown
