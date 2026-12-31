@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.0
+
+- Show the battery autonomy deadline and plan in a single card. The calculation and both blueprints are unchanged. Paste the new [autonomy-card.yaml](autonomy-card.yaml) and keep your entity IDs, capacity, losses and loads.
+
+[Compare with v0.7.0](https://github.com/artemiuss/ha-grid-load-manager/compare/v0.7.0...v0.8.0)
+
 ## v0.7.0
 
 - Choose a local deadline on the dashboard. See the power budget, current backup, ordered load suggestions and cumulative extra runtime.

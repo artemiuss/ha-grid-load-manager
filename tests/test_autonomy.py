@@ -28,9 +28,13 @@ OFFICE = "sensor.office_power"
 
 def render_card(hass):
     card = load_yaml(str(ROOT / "autonomy-card.yaml"))
-    selector, markdown = card["cards"]
-    assert selector["entities"][0]["entity"] == TARGET
-    assert markdown["type"] == "markdown"
+    frame, hidden = card["cards"]
+    selector, markdown = frame["entities"]
+    assert selector["entity"] == TARGET
+    assert markdown["type"] == "custom:hui-markdown-card" and markdown["text_only"] is True
+    # The hidden card makes Home Assistant load the Markdown element.
+    assert hidden["type"] == "markdown" and hidden["show_empty"] is False
+    assert Template(hidden["content"], hass).async_render(parse_result=False) == ""
     source = markdown["content"]
     # 10 kWh at 50% with 10% reserve gives 4 kWh after applying unity losses.
     source = source.replace("14400", "10000").replace("1.07", "1")

@@ -1,3 +1,5 @@
+# The entities card holds the whole plan. Home Assistant loads its Markdown element
+# only when a Markdown card is present, so keep the last, empty card. It stays hidden.
 type: vertical-stack
 cards:
   - type: entities
@@ -7,108 +9,112 @@ cards:
       - entity: input_datetime.grid_autonomy_target
         name: Run until
         icon: mdi:clock-end
-  - type: markdown
-    content: |-
-      {%- set target = 'input_datetime.grid_autonomy_target' -%}
-      {%- set battery = 'sensor.inverter_battery' -%}
-      {%- set reserve = 'number.inverter_battery_shutdown_soc' -%}
-      {%- set house = 'sensor.inverter_load_power' -%}
-      {%- set capacity_wh = 14400 -%}
-      {%- set losses = 1.07 -%}
-      {%- set loads = [
-        {'name': 'Workshop', 'switch': 'switch.workshop', 'power': 'sensor.workshop_power'},
-        {'name': 'Office', 'switch': 'switch.office', 'power': 'sensor.office_power'}
-      ] -%}
-      {%- macro duration(minutes) -%}
-        {{- '%dh %02dm' | format(minutes // 60, minutes % 60) if minutes > 0 else 'under 1 min' -}}
-      {%- endmacro -%}
-      {%- set clock = states(target) -%}
-      {%- set stamp = as_timestamp(now()) -%}
-      {%- set soc = states(battery) | float(-1) -%}
-      {%- set cutoff = states(reserve) | float(-1) -%}
-      {%- set watts = states(house) | float(-1) -%}
-      {%- if not clock | regex_match('^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$') -%}
-        Choose a time using a time-only helper.
-      {%- elif not (is_number(capacity_wh) and 0 < capacity_wh <= 1000000
-            and is_number(losses) and 1 <= losses <= 2) -%}
-        Check capacity and the loss multiplier.
-      {%- elif not (battery != reserve and 0 <= soc <= 100 and 0 <= cutoff < 100
-            and state_attr(battery, 'unit_of_measurement') == '%'
-            and state_attr(reserve, 'unit_of_measurement') == '%'
-            and 0 <= stamp - as_timestamp(states[battery].last_reported, 0) < 300
-            and (not reserve.startswith('sensor.')
-                 or 0 <= stamp - as_timestamp(states[reserve].last_reported, 0) < 300)) -%}
-        Check battery and reserve percentages. Sensor reports must be under 5 minutes old.
-      {%- elif not (0 <= watts <= 1000000 and state_attr(house, 'unit_of_measurement') == 'W'
-            and 0 <= stamp - as_timestamp(states[house].last_reported, 0) < 300) -%}
-        Check house load in watts. Reports must be under 5 minutes old.
-      {%- else -%}
-        {%- set today = today_at(clock) -%}
-        {%- set tomorrow = as_timestamp(today) <= stamp -%}
-        {%- set end = today + timedelta(days=1 if tomorrow else 0) -%}
-        {%- set seconds = as_timestamp(end) - stamp -%}
-        {%- if as_timestamp(end.replace(fold=0)) != as_timestamp(end.replace(fold=1)) or seconds <= 0 -%}
-          Choose a time outside the daylight saving clock change.
-        {%- elif soc <= cutoff -%}
-          **0 W available** · Battery at or below reserve. No backup time above reserve.
-        {%- else -%}
-          {%- set energy = capacity_wh * (soc - cutoff) / 100 / losses -%}
-          {%- set budget = (energy * 3600 / seconds) | int -%}
-          {%- set gap = (watts - budget) | round(0, 'ceil') | int -%}
-          {%- set baseline = (60 * energy / [watts, 50] | max) | int -%}
-          **{{ clock[:5] }} {{ 'tomorrow' if tomorrow else 'today' }}** · {{ duration((seconds / 60) | int) }} to go
-
-      | Budget | House | Backup |
-      | ---: | ---: | ---: |
-      | **{{ budget }} W** | {{ '%g' | format(watts | round(1)) }} W | {{ duration(baseline) }} |
-
-      {% if budget < 50 -%}
-            **Below the 50 W estimate floor.** This target cannot be verified.
-          {%- elif gap <= 0 -%}
-            **On track** · No changes suggested.
+      - type: custom:hui-markdown-card
+        text_only: true
+        content: |-
+          {%- set target = 'input_datetime.grid_autonomy_target' -%}
+          {%- set battery = 'sensor.inverter_battery' -%}
+          {%- set reserve = 'number.inverter_battery_shutdown_soc' -%}
+          {%- set house = 'sensor.inverter_load_power' -%}
+          {%- set capacity_wh = 14400 -%}
+          {%- set losses = 1.07 -%}
+          {%- set loads = [
+            {'name': 'Workshop', 'switch': 'switch.workshop', 'power': 'sensor.workshop_power'},
+            {'name': 'Office', 'switch': 'switch.office', 'power': 'sensor.office_power'}
+          ] -%}
+          {%- macro duration(minutes) -%}
+            {{- '%dh %02dm' | format(minutes // 60, minutes % 60) if minutes > 0 else 'under 1 min' -}}
+          {%- endmacro -%}
+          {%- set clock = states(target) -%}
+          {%- set stamp = as_timestamp(now()) -%}
+          {%- set soc = states(battery) | float(-1) -%}
+          {%- set cutoff = states(reserve) | float(-1) -%}
+          {%- set watts = states(house) | float(-1) -%}
+          {%- if not clock | regex_match('^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$') -%}
+            Choose a time using a time-only helper.
+          {%- elif not (is_number(capacity_wh) and 0 < capacity_wh <= 1000000
+                and is_number(losses) and 1 <= losses <= 2) -%}
+            Check capacity and the loss multiplier.
+          {%- elif not (battery != reserve and 0 <= soc <= 100 and 0 <= cutoff < 100
+                and state_attr(battery, 'unit_of_measurement') == '%'
+                and state_attr(reserve, 'unit_of_measurement') == '%'
+                and 0 <= stamp - as_timestamp(states[battery].last_reported, 0) < 300
+                and (not reserve.startswith('sensor.')
+                     or 0 <= stamp - as_timestamp(states[reserve].last_reported, 0) < 300)) -%}
+            Check battery and reserve percentages. Sensor reports must be under 5 minutes old.
+          {%- elif not (0 <= watts <= 1000000 and state_attr(house, 'unit_of_measurement') == 'W'
+                and 0 <= stamp - as_timestamp(states[house].last_reported, 0) < 300) -%}
+            Check house load in watts. Reports must be under 5 minutes old.
           {%- else -%}
-            {%- set plan = namespace(total=0, active=[], rows=[], skipped=0) -%}
-            {%- set meters = loads | map(attribute='power') | list -%}
-            {%- set switches = loads | selectattr('switch', 'defined') | map(attribute='switch') | list -%}
-            {%- for item in loads -%}
-              {%- set reading = states(item.power) | float(-1) -%}
-              {%- if (item.switch is not defined or is_state(item.switch, 'on')) and 0 < reading <= watts
-                    and state_attr(item.power, 'unit_of_measurement') == 'W'
-                    and 0 <= stamp - as_timestamp(states[item.power].last_reported, 0) < 300
-                    and (item.switch is not defined or 0 <= stamp - as_timestamp(states[item.switch].last_reported, 0) < 300) -%}
-                {%- set plan.active = plan.active + [(item.name, reading)] -%}
-                {%- set plan.total = plan.total + reading -%}
-              {%- elif (item.switch is defined and not is_state(item.switch, 'off')) or (item.switch is not defined and reading != 0) -%}
-                {%- set plan.skipped = plan.skipped + 1 -%}
-              {%- endif -%}
-            {%- endfor -%}
-            **Reduce by at least {{ gap }} W**
-
-      {% if plan.total > watts or house in meters or meters | unique | list | count != meters | count
-                  or switches | unique | list | count != switches | count -%}
-              Check for duplicate meters, overlapping loads or inconsistent readings.
+            {%- set today = today_at(clock) -%}
+            {%- set tomorrow = as_timestamp(today) <= stamp -%}
+            {%- set end = today + timedelta(days=1 if tomorrow else 0) -%}
+            {%- set seconds = as_timestamp(end) - stamp -%}
+            {%- if as_timestamp(end.replace(fold=0)) != as_timestamp(end.replace(fold=1)) or seconds <= 0 -%}
+              Choose a time outside the daylight saving clock change.
+            {%- elif soc <= cutoff -%}
+              **0 W available** · Battery at or below reserve. No backup time above reserve.
             {%- else -%}
-              {%- set plan.total = 0 -%}
-              {%- for name, reading in plan.active if watts - plan.total > budget -%}
-                {%- set plan.total = plan.total + reading -%}
-                {%- set after = (60 * energy / [watts - plan.total, 50] | max) | int -%}
-                {%- set plan.rows = plan.rows + ['| ' ~ name ~ ' | ' ~ ('%g' | format(reading | round(1))) ~ ' W | +' ~ duration(after - baseline) ~ ' |'] -%}
-              {%- endfor -%}
-      {% if plan.rows -%}
-      | Turn off in order | Load | Total gain |
-      | :--- | ---: | ---: |
-      {{ plan.rows | join('\n') }}
+              {%- set energy = capacity_wh * (soc - cutoff) / 100 / losses -%}
+              {%- set budget = (energy * 3600 / seconds) | int -%}
+              {%- set gap = (watts - budget) | round(0, 'ceil') | int -%}
+              {%- set baseline = (60 * energy / [watts, 50] | max) | int -%}
+              **{{ clock[:5] }} {{ 'tomorrow' if tomorrow else 'today' }}** · {{ duration((seconds / 60) | int) }} to go
 
-      {% endif -%}
-              {%- if watts - plan.total > budget -%}
-                Still need to save {{ (watts - plan.total - budget) | round(0, 'ceil') | int }} W.
+          | Budget | House | Backup |
+          | ---: | ---: | ---: |
+          | **{{ budget }} W** | {{ '%g' | format(watts | round(1)) }} W | {{ duration(baseline) }} |
+
+          {% if budget < 50 -%}
+                **Below the 50 W estimate floor.** This target cannot be verified.
+              {%- elif gap <= 0 -%}
+                **On track** · No changes suggested.
               {%- else -%}
-                After these changes · **{{ duration((60 * energy / [watts - plan.total, 50] | max) | int) }} backup**
-              {%- endif -%}
-      {%- if plan.skipped %} Skipped {{ plan.skipped }} unverified load(s).{% endif -%}
-            {%- endif -%}
-          {%- endif %}
+                {%- set plan = namespace(total=0, active=[], rows=[], skipped=0) -%}
+                {%- set meters = loads | map(attribute='power') | list -%}
+                {%- set switches = loads | selectattr('switch', 'defined') | map(attribute='switch') | list -%}
+                {%- for item in loads -%}
+                  {%- set reading = states(item.power) | float(-1) -%}
+                  {%- if (item.switch is not defined or is_state(item.switch, 'on')) and 0 < reading <= watts
+                        and state_attr(item.power, 'unit_of_measurement') == 'W'
+                        and 0 <= stamp - as_timestamp(states[item.power].last_reported, 0) < 300
+                        and (item.switch is not defined or 0 <= stamp - as_timestamp(states[item.switch].last_reported, 0) < 300) -%}
+                    {%- set plan.active = plan.active + [(item.name, reading)] -%}
+                    {%- set plan.total = plan.total + reading -%}
+                  {%- elif (item.switch is defined and not is_state(item.switch, 'off')) or (item.switch is not defined and reading != 0) -%}
+                    {%- set plan.skipped = plan.skipped + 1 -%}
+                  {%- endif -%}
+                {%- endfor -%}
+                **Reduce by at least {{ gap }} W**
 
-      Estimates only · No charging · 50 W minimum
-        {%- endif -%}
-      {%- endif -%}
+          {% if plan.total > watts or house in meters or meters | unique | list | count != meters | count
+                      or switches | unique | list | count != switches | count -%}
+                  Check for duplicate meters, overlapping loads or inconsistent readings.
+                {%- else -%}
+                  {%- set plan.total = 0 -%}
+                  {%- for name, reading in plan.active if watts - plan.total > budget -%}
+                    {%- set plan.total = plan.total + reading -%}
+                    {%- set after = (60 * energy / [watts - plan.total, 50] | max) | int -%}
+                    {%- set plan.rows = plan.rows + ['| ' ~ name ~ ' | ' ~ ('%g' | format(reading | round(1))) ~ ' W | +' ~ duration(after - baseline) ~ ' |'] -%}
+                  {%- endfor -%}
+          {% if plan.rows -%}
+          | Turn off in order | Load | Total gain |
+          | :--- | ---: | ---: |
+          {{ plan.rows | join('\n') }}
+
+          {% endif -%}
+                  {%- if watts - plan.total > budget -%}
+                    Still need to save {{ (watts - plan.total - budget) | round(0, 'ceil') | int }} W.
+                  {%- else -%}
+                    After these changes · **{{ duration((60 * energy / [watts - plan.total, 50] | max) | int) }} backup**
+                  {%- endif -%}
+          {%- if plan.skipped %} Skipped {{ plan.skipped }} unverified load(s).{% endif -%}
+                {%- endif -%}
+              {%- endif %}
+
+          Estimates only · No charging · 50 W minimum
+            {%- endif -%}
+          {%- endif -%}
+  - type: markdown
+    show_empty: false
+    content: "{{ '' }}"

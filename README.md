@@ -14,9 +14,11 @@ Set a backup deadline, see the average power you can afford and decide which loa
 <img src="docs/autonomy.png" alt="Battery autonomy card showing two suggested changes and the combined gain with simulated readings" width="444">
 
 1. In **Settings → Devices & services → Helpers**, create a **Date and/or time** helper with **Time** only. Set its entity ID to `input_datetime.grid_autonomy_target` or change both occurrences in [autonomy-card.yaml](autonomy-card.yaml).
-2. Add a **Manual** dashboard card and paste the whole file. Replace the battery percentage, reserve percentage and house consumption (W) entity IDs at the top of the Markdown template. Set full battery capacity in Wh and the loss multiplier. The example uses 14,400 Wh and 1.07. Check both against your system.
+2. Add a **Manual** dashboard card and paste the whole file. Replace the battery percentage, reserve percentage and house consumption (W) entity IDs at the top of the template. Set full battery capacity in Wh and the loss multiplier. The example uses 14,400 Wh and 1.07. Check both against your system.
 3. Edit `loads` in the order you would turn them off. Give each a short name and its own watt sensor. Include the corresponding switch if it reports regularly. Omit the `switch` field for a meter-only suggestion. Use `[]` for budget only. Include only nonessential loads measured within the house total, with no overlapping meters.
-4. Save and set **Run until**, for example **08:00**. The shared helper is the only value edited by the card. The card never switches equipment. It requires no package, custom resource or restart.
+4. Save and set **Run until**, for example **08:00**. The shared helper is the only value edited by the card. The card never switches equipment. It requires no package, custom resource or restart. Keep the empty Markdown card at the end of the file. It stays hidden and makes Home Assistant load the Markdown element.
+
+The card shows its text through Home Assistant's own Markdown element inside an entities card. This arrangement is not a documented feature. If a future version shows an error in its place, use [the two-card version from v0.7.0](https://github.com/artemiuss/ha-grid-load-manager/blob/v0.7.0/autonomy-card.yaml).
 
 The deadline is the next occurrence in Home Assistant's time zone. At the deadline the plan rolls forward to tomorrow. The calculation accounts for clock changes and asks for a different target if the chosen local time is ambiguous or skipped. The card updates with entity changes and the minute clock.
 
