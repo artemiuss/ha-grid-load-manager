@@ -11,7 +11,7 @@ Set a backup deadline, see the average power you can afford and decide which loa
 
 ## Plan for a backup deadline
 
-<img src="docs/autonomy.png" alt="Battery autonomy card showing two suggested changes and the combined gain with simulated readings" width="444">
+<img src="docs/autonomy.png" alt="Battery autonomy card showing the load to stay under and two suggested changes with simulated readings" width="460">
 
 1. In **Settings → Devices & services → Helpers**, create a **Date and/or time** helper with **Time** only. Set its entity ID to `input_datetime.grid_autonomy_target` or change both occurrences in [autonomy-card.yaml](autonomy-card.yaml).
 2. Add a **Manual** dashboard card and paste the whole file. Replace the battery percentage, reserve percentage and house consumption (W) entity IDs at the top of the template. Set full battery capacity in Wh and the loss multiplier. The example uses 14,400 Wh and 1.07. Check both against your system. If you have a sensor with the average house load, enter it as `average`. The plan then no longer changes each time a kettle turns on.
