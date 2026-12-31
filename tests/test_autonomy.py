@@ -67,10 +67,10 @@ def render_card(hass):
             return Template(text, hass).async_render(parse_result=False)
 
     card = preview()
-    assert "\n    |" not in card  # Indented Markdown would render as code.
-    assert "08:00 today" in card and "500 W" in card and "4h 00m" in card
-    assert "Workshop | 300 W | +1h 42m" in card
-    assert "Office | 200 W | +4h 00m" in card and "8h 00m backup" in card
+    assert "\n1. Workshop · 300 W\n2. Office · 200 W" in card  # Indented Markdown would render as code.
+    assert "08:00 today" in card and "500 W" in card and "8h 00m to go" in card
+    # A reading taken now says nothing certain about the average, so no runtime is promised.
+    assert "backup" not in card and "Still need" not in card
     assert "Office" not in preview(overrides={HOUSE: (750, "W")})
     assert "On track" in preview(overrides={HOUSE: (500, "W")})
     assert "at least 1 W" in preview(overrides={HOUSE: (500.1, "W")})
@@ -84,13 +84,13 @@ def render_card(hass):
     assert "On track" in preview(overrides=usual, text=averaged)
     busy = preview(overrides={"sensor.house_average": (750, "W"), HOUSE: (900, "W"), WORKSHOP: (800, "W"),
                               OFFICE: (50, "W")}, text=averaged)
-    assert "at least 250 W" in busy and "Workshop | 800 W" in busy and "duplicate" not in busy
+    assert "at least 250 W" in busy and "1. Workshop · 800 W" in busy and "Office" not in busy and "backup" not in busy and "duplicate" not in busy
     assert "duplicate" in preview(overrides={"sensor.house_average": (900, "W"), HOUSE: (400, "W")}, text=averaged)
     for bad in (None, ("unknown", "W"), (500, "kW"), (500, "W", 300)):
         assert "Check house load" in preview(overrides={"sensor.house_average": bad}, text=averaged)
     assert "estimate floor" in preview(overrides={BATTERY: (11, "%")})
     assert "250 W" in preview(text=source.replace("losses = 1", "losses = 2"))
-    print("PASS energy, loss factor, reserve, exact budget, ordered cumulative gains and shortfall")
+    print("PASS energy, loss factor, reserve, exact budget, ordered suggestions and shortfall")
 
     for key, bad in [
         (TARGET, ("25:00:00", None)), (BATTERY, (50, "%", 300)),

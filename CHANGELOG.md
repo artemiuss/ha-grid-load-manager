@@ -2,7 +2,7 @@
 
 ## v0.9.0
 
-- Replace the table on the battery autonomy card with one sentence: the load to stay under and the load now. Leave out the backup time at the current load and the general note.
+- Replace the table on the battery autonomy card with one sentence: the load to stay under and the load now. Leave out the backup times and the general note. Suggested loads are now a numbered list without a gain for each.
 - Add an optional average load sensor, so a brief peak does not change the plan. Without it the card uses the current reading as before.
 - Both blueprints are unchanged. Paste the new [autonomy-card.yaml](autonomy-card.yaml) and keep your entity IDs, capacity, losses and loads.
 
