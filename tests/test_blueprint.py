@@ -13,6 +13,7 @@ from homeassistant.components.automation.config import (
 from homeassistant.components.blueprint.models import Blueprint, BlueprintInputs
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers.script import Script
+from homeassistant.setup import async_setup_component
 from homeassistant.util.yaml import load_yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,12 +59,15 @@ async def run(directory):
 
     hass.services.async_register("persistent_notification", "create", report)
 
-    async def compile_rule(**options):
+    def substitute(**options):
         values = BlueprintInputs(
             blueprint, {"use_blueprint": {"input": {**INPUTS, **options}}}
         )
         values.validate()
-        config = await async_validate_config_item(hass, "test", values.async_substitute())
+        return values.async_substitute()
+
+    async def compile_rule(**options):
+        config = await async_validate_config_item(hass, "test", substitute(**options))
         assert config["triggers"]
         return Script(
             hass, config["actions"], "test", "automation", variables=config["variables"]
@@ -189,7 +193,85 @@ async def run(directory):
     set_state("voltage", 231)
     set_state("pending", "on")
     await expect(manual, "stale pending never overrides disabled restoration", clear)
+
+    def begin(load="off", age=0):
+        """The rule switched the load off and the grid came back `age` seconds ago."""
+        set_state("connection", "off")  # Keep a running automation idle until the end.
+        set_state("enabled", "on")
+        set_state("grid", "off", age=age + 30)
+        set_state("load", load, age=age + 20)
+        set_state("pending", "on", age=age + 20)
+        set_state("grid", "on", age=age)
+        set_state("voltage", 230)
+        set_state("connection", "on")
+
+    begin(load="on", age=45)
+    await expect(restore, "load switched on while settling cancels the restart", clear)
+    begin(age=45)
+    await expect(restore, "load on and off again before the run starts", clear,
+                 variables={"trigger": {"platform": "state", "id": "load_on"}})
+    set_state("grid", "off")
+    set_state("pending", "on")
+    await expect(restore, "load on and off again during an outage keeps the restart",
+                 variables={"trigger": {"platform": "state", "id": "load_on"}})
+    set_state("load", "on")
+    await expect(restore, "turning a load on during an outage waits for the periodic check",
+                 variables={"trigger": {"platform": "state", "id": "load_on"}})
+    await check_triggers(hass, substitute(restore=True), set_state, begin, calls, clear, on)
     await hass.async_stop(force=True)
+
+
+async def check_triggers(hass, rule, set_state, begin, calls, clear, on):
+    """Run the whole automation so that its own triggers start every evaluation."""
+    ticks = [item for item in rule["triggers"] if item["trigger"] == "time_pattern"]
+    assert [tick["seconds"] for tick in ticks] == ["/30"]
+    ticks[0]["seconds"] = "/1"  # Shorten the wait for a periodic check.
+    begin()
+    assert await async_setup_component(
+        hass, "automation", {"automation": [{"alias": "Rule", **rule}]}
+    )
+    await hass.async_start()
+    assert hass.states.get("automation.rule").state == "on"
+
+    async def settled():
+        """Pass the 60-second settling time and at least one more periodic check."""
+        await asyncio.sleep(4)
+        await hass.async_block_till_done()
+        return list(calls)
+
+    # Each case starts two seconds before the settling time ends.
+    def case():
+        begin(age=58)
+        calls.clear()
+
+    case()
+    assert await settled() == [clear, on]
+    print("PASS triggers: untouched load is restored")
+
+    case()
+    set_state("load", "on")
+    set_state("load", "off")
+    await hass.async_block_till_done()
+    assert calls == [clear], calls
+    assert await settled() == [clear]
+    print("PASS triggers: on/off cycle between periodic checks cancels the restart at once")
+
+    case()
+    set_state("load", "unavailable")
+    set_state("load", "off")
+    assert await settled() == [clear, on]
+    print("PASS triggers: load that reconnects as off is restored")
+
+    case()
+    set_state("grid", "off")
+    set_state("load", "on")
+    set_state("load", "off")
+    await hass.async_block_till_done()
+    assert calls == [], calls
+    set_state("grid", "on", age=58)
+    set_state("voltage", 230)
+    assert await settled() == [clear, on]
+    print("PASS triggers: on/off cycle during the outage keeps the restart")
 
 
 if __name__ == "__main__":

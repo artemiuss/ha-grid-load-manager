@@ -120,9 +120,14 @@ variables:
   meter: !input voltage
   allow_restart: !input restore
   target_load: !input load
+  load_turned_on: "{{ trigger is defined and trigger.id | default('') == 'load_on' }}"
 triggers:
   - trigger: state
     entity_id: [!input grid, !input enabled, !input connection]
+  - trigger: state
+    id: load_on
+    entity_id: !input load
+    to: "on"
   - trigger: time_pattern
     seconds: "/30"
 actions:
@@ -163,7 +168,24 @@ actions:
         sequence:
           - action: input_boolean.turn_off
             target: {entity_id: !input pending}
+      # A load turned on while the grid is up needs no restart, even if it is off again by now.
+      # During an outage the pending restart stays.
       - conditions:
+          - condition: state
+            entity_id: !input pending
+            state: "on"
+          - condition: state
+            entity_id: !input grid
+            state: "on"
+          - condition: template
+            value_template: "{{ load_turned_on or is_state(target_load, 'on') }}"
+        sequence:
+          - action: input_boolean.turn_off
+            target: {entity_id: !input pending}
+      - conditions:
+          # Turning the load on does not start a switch-off by itself. The periodic check does.
+          - condition: template
+            value_template: "{{ not load_turned_on }}"
           - condition: state
             entity_id: !input enabled
             state: "on"
