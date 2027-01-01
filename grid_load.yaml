@@ -127,6 +127,8 @@ triggers:
   - trigger: state
     id: load_on
     entity_id: !input load
+    # A plug can report a brief "on" while it reconnects.
+    from: "off"
     to: "on"
   - trigger: time_pattern
     seconds: "/30"

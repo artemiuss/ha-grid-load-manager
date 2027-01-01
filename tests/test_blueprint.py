@@ -285,6 +285,13 @@ async def check_triggers(hass, rule, set_state, begin, calls, clear, on):
     print("PASS triggers: load that reconnects as off is restored")
 
     case()
+    set_state("load", "unavailable")
+    set_state("load", "on")
+    set_state("load", "off")
+    assert await settled() == [clear, on]
+    print("PASS triggers: brief on state while reconnecting keeps the restart")
+
+    case()
     set_state("grid", "off")
     set_state("load", "on")
     set_state("load", "off")
