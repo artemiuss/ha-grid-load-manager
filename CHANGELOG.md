@@ -4,6 +4,7 @@
 
 - Cancel a pending restart as soon as you turn the load on after the grid returns. Before, the rule could turn it on again after you had switched it off. A brief switch-on during an outage still keeps the pending restart.
 - Wait for a voltage report received after the grid returned before restarting a load. With a short delay the rule could rely on a reading from before the outage.
+- Fix the battery autonomy card when decimal readings add up exactly. It could report duplicate meters, list one load too many, ask to save another 1 W or show a budget 1 W too low. Paste the new [autonomy-card.yaml](autonomy-card.yaml) and keep your entity IDs, capacity, losses and loads.
 
 ## v0.9.0
 

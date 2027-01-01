@@ -88,6 +88,21 @@ def render_card(hass):
     assert "duplicate" in preview(overrides={"sensor.house_average": (900, "W"), HOUSE: (400, "W")}, text=averaged)
     for bad in (None, ("unknown", "W"), (500, "kW"), (500, "W", 300)):
         assert "Check house load" in preview(overrides={"sensor.house_average": bad}, text=averaged)
+    # Decimal readings that match exactly must not fail on a binary rounding error.
+    exact = {BATTERY: (39, "%"), WORKSHOP: (310.1, "W"), OFFICE: (210.3, "W")}
+    for total in (520.4, 520.5):
+        card = preview(overrides=exact | {HOUSE: (total, "W")}, text=markdown["content"])
+        assert "1. Workshop · 310.1 W" in card and "Office" not in card and "duplicate" not in card, card
+    assert "duplicate" in preview(overrides=exact | {HOUSE: (520.3, "W")}, text=markdown["content"])
+    enough = preview(overrides={HOUSE: (700.7, "W"), WORKSHOP: (100.1, "W"), OFFICE: (100.6, "W")})
+    assert "2. Office" in enough and "Still need" not in enough, enough
+    assert "Still need to save 1 W" in preview(
+        overrides={HOUSE: (700.8, "W"), WORKSHOP: (100.1, "W"), OFFICE: (100.6, "W")})
+    assert "Office" not in preview(overrides={HOUSE: (700.7, "W"), WORKSHOP: (200.7, "W")})
+    assert "Still need to save 1 W" in preview(
+        overrides={HOUSE: (701.7, "W"), WORKSHOP: (100.1, "W"), OFFICE: (100.6, "W")})
+    assert "On track" in preview(overrides={HOUSE: (500.00000000000006, "W")})
+    assert "On track" in preview(overrides={BATTERY: (34.8, "%"), HOUSE: (310, "W")})
     assert "estimate floor" in preview(overrides={BATTERY: (11, "%")})
     assert "250 W" in preview(text=source.replace("losses = 1", "losses = 2"))
     print("PASS energy, loss factor, reserve, exact budget, ordered suggestions and shortfall")
