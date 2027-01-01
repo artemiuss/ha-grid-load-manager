@@ -77,7 +77,7 @@ Use the button to preview and import from the main branch. For a specific releas
 
 ## Behavior
 
-The rule checks grid and enable changes and reconciles every 30 seconds. It waits for a confirmed switch-off before marking a load for restoration. When restoration is enabled, the grid must stay on for the configured delay, the inverter must be connected and the voltage must be in range with a report less than 60 seconds old. Only grid presence is timed continuously.
+The rule checks grid and enable changes and reconciles every 30 seconds. It waits for a confirmed switch-off before marking a load for restoration. When restoration is enabled, the grid must stay on for the configured delay, the inverter must be connected and the voltage must be in range with a report received since the grid returned and less than 60 seconds old. Only grid presence is timed continuously.
 
 A manually disabled outlet stays off under normal grid conditions. Turning an outlet on after the grid returns cancels its pending restoration at once, so it stays off if you turn it off again. Turning it on and off during an outage does not cancel restoration. During an outage, turn off the participation toggle to cancel pending restoration. A command to turn off an outlet that is already off cannot be distinguished from inactivity. A failed restoration needs manual review.
 

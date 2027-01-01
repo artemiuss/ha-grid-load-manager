@@ -217,6 +217,28 @@ async def run(directory):
     set_state("load", "on")
     await expect(restore, "turning a load on during an outage waits for the periodic check",
                  variables={"trigger": {"platform": "state", "id": "load_on"}})
+
+    short = await compile_rule(restore=True, settle=10)
+    begin(age=15)
+    for age, label, expected in (
+        (35, "voltage from before the outage", ()),
+        (16, "voltage from just before the grid returned", ()),
+        (15, "voltage reported together with the grid", (clear, on)),
+    ):
+        hass.states.async_remove(INPUTS["voltage"])
+        set_state("voltage", 231, age=age)
+        await expect(short, label, *expected)
+    begin(age=20)
+    hass.states.async_remove(INPUTS["voltage"])
+    set_state("voltage", 231, age=18)
+
+    def brief_outage():
+        set_state("grid", "off", age=16)
+        set_state("grid", "on", age=14)
+
+    during_clear = brief_outage
+    await expect(short, "cancel restart if the voltage predates a grid change while clearing pending", clear)
+    during_clear = None
     await check_triggers(hass, substitute(restore=True), set_state, begin, calls, clear, on)
     await hass.async_stop(force=True)
 

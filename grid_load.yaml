@@ -240,7 +240,10 @@ actions:
             above: !input minimum
             below: !input maximum
           - condition: template
-            value_template: "{{ 0 <= as_timestamp(now()) - as_timestamp(states[meter].last_reported, 0) < 60 }}"
+            # A reading from before the outage says nothing about the returned supply.
+            value_template: >-
+              {{ 0 <= as_timestamp(now()) - as_timestamp(states[meter].last_reported, 0) < 60
+                 and states[meter].last_reported >= states[grid_id].last_changed }}
           - condition: template
             value_template: "{{ states(target_load) in ['on', 'off'] }}"
         sequence:
@@ -267,6 +270,8 @@ actions:
             above: !input minimum
             below: !input maximum
           - condition: template
-            value_template: "{{ 0 <= as_timestamp(now()) - as_timestamp(states[meter].last_reported, 0) < 60 }}"
+            value_template: >-
+              {{ 0 <= as_timestamp(now()) - as_timestamp(states[meter].last_reported, 0) < 60
+                 and states[meter].last_reported >= states[grid_id].last_changed }}
           - action: switch.turn_on
             target: {entity_id: !input load}
