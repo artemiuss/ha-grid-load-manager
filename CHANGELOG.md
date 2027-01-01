@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Cancel a pending restart as soon as you turn the load on after the grid returns. Before, the rule could turn it on again after you had switched it off. A brief switch-on during an outage still keeps the pending restart.
+- Wait for a voltage report received after the grid returned before restarting a load. With a short delay the rule could rely on a reading from before the outage.
 
 ## v0.9.0
 
