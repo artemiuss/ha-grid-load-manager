@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Cancel a pending restart as soon as you turn the load on after the grid returns. Before, the rule could turn it on again after you had switched it off. A brief switch-on during an outage still keeps the pending restart.
+
 ## v0.9.0
 
 - Replace the table on the battery autonomy card with one sentence: the load to stay under and the load now. Leave out the backup times and the general note. Suggested loads are now a numbered list without a gain for each.
